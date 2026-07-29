@@ -1,0 +1,95 @@
+# Render Blueprint — Hugging8n (n8n Workflow Automation)
+# Deploy: https://render.com/deploy?blueprint=https://raw.githubusercontent.com/<YOUR_USER>/Hugging8N/main/render.yaml
+
+services:
+  # ──────────────────────────────────────────────
+  # Main Web Service (n8n + Health Dashboard)
+  # ──────────────────────────────────────────────
+  - type: web
+    name: hugging8n
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    repo: https://github.com/LOKOSSOU-Gith/N8N-Render
+    branch: main
+    region: oregon  # or: frankfurt, singapore, ohio, virginia
+    plan: starter   # starter = $7/mo (512 MB RAM, 0.5 CPU)
+                    # free = 512 MB RAM (sleeps after inactivity)
+    healthCheckPath: /health
+    autoDeploy: true
+
+    # ── Environment Variables ────────────────────
+    envVars:
+      # ── Internal n8n Port ─────────────────────
+      - key: N8N_PORT
+        value: "5678"
+
+      # ── Public Port (Render injects its own PORT) ──
+      # Render sets PORT automatically. We use it as PUBLIC_PORT.
+      - key: PUBLIC_PORT
+        value: "10000"  # Overridden by Render's PORT at runtime
+
+      # ── n8n Host & Security ───────────────────
+      # Render injects RENDER_EXTERNAL_URL automatically.
+      # These are fallback values if not detected.
+      - key: N8N_PROTOCOL
+        value: https
+      - key: N8N_SECURE_COOKIE
+        value: "true"
+      - key: N8N_PROXY_HOPS
+        value: "1"
+      - key: N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS
+        value: "true"
+
+      # ── Encryption & Auth Keys (CRITICAL) ──────
+      # !! WARNING: These values are stored in your repo.
+      #    For production, use Render Dashboard "Secret Files"
+      #    or generate via: openssl rand -hex 32
+      - key: N8N_ENCRYPTION_KEY
+        value: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
+      - key: N8N_USER_MANAGEMENT_JWT_SECRET
+        value: "jwt-a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
+
+      # ── Timezone ──────────────────────────────
+      - key: GENERIC_TIMEZONE
+        value: UTC
+      - key: TZ
+        value: UTC
+
+      # ── Logging ───────────────────────────────
+      - key: N8N_LOG_LEVEL
+        value: error
+      - key: N8N_DIAGNOSTICS_ENABLED
+        value: "false"
+      - key: N8N_PERSONALIZATION_ENABLED
+        value: "false"
+
+      # ── Disable Unused Features ───────────────
+      - key: N8N_PYTHON_NODES_ENABLED
+        value: "false"
+      - key: N8N_TASK_RUNNERS_ENABLED
+        value: "false"
+      - key: N8N_LICENSE_AUTO_RENEW_ENABLED
+        value: "false"
+
+      # ── Backup (HF_TOKEN disabled on Render by default) ──
+      # On Render, we skip HuggingFace backup by leaving HF_TOKEN empty.
+      # To enable, add HF_TOKEN as a secret in Render Dashboard.
+      - key: HF_TOKEN
+        value: ""
+
+      # ── Cloudflare Proxy (Optional) ────────────
+      # Set these in Render Dashboard secrets if needed.
+      # - key: CLOUDFLARE_WORKERS_TOKEN
+      #   sync: false
+      # - key: CLOUDFLARE_PROXY_URL
+      #   sync: false
+      # - key: CLOUDFLARE_PROXY_SECRET
+      #   sync: false
+
+    # ── Disk (for SQLite database) ──────────────
+    # n8n uses SQLite by default. Enable persistent disk:
+    disk:
+      name: n8n-data
+      mountPath: /home/node/.n8n
+      sizeGB: 1
